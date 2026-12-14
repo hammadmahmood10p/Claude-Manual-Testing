@@ -1,0 +1,17 @@
+{
+  "name": "qa-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "report": "node tools/build-report.mjs",
+    "smoke": "node tools/smoke-login.mjs",
+    "inspect-login": "node tools/inspect-login.mjs",
+    "share": "node tools/make-share-package.mjs",
+    "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/setup.ps1",
+    "docs-pdf": "node tools/build-docs-pdf.mjs",
+    "xray-csv": "node tools/xray-csv.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

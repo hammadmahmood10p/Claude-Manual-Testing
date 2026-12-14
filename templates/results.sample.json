@@ -1,0 +1,53 @@
+{
+  "sprint": "Sprint 00 (sample)",
+  "date": "2026-12-09",
+  "environment": "dyn-env-sample",
+  "build": "",
+  "story": { "key": "SM-0000", "title": "Sample story - facility can edit an open shift" },
+  "summary": "Sample run used to validate the report layout. Replace with the real run summary.",
+  "tests": [
+    {
+      "id": "SM-T001",
+      "title": "Facility admin can edit start time of an open shift",
+      "type": "story-scenario",
+      "portal": "Facility Portal",
+      "role": "Facility Admin",
+      "preconditions": ["An open, unclaimed shift exists for tomorrow"],
+      "steps": ["Log in to the Facility Portal", "Open Shifts > Open", "Edit the shift start time to 08:00 AM", "Save"],
+      "expected": "Shift is saved with the new start time and a success toast is shown.",
+      "actual": "Shift saved with 08:00 AM start time; success toast displayed.",
+      "status": "Passed",
+      "evidence": { "video": "", "screenshots": [] }
+    },
+    {
+      "id": "SM-T002",
+      "title": "Edited shift time is reflected in OPS",
+      "type": "test-case",
+      "portal": "OPS",
+      "role": "OPS Admin",
+      "steps": ["Log in to OPS", "Search the edited shift", "Verify start time"],
+      "expected": "OPS shows the updated start time 08:00 AM.",
+      "actual": "OPS still shows the old start time 07:00 AM after refresh.",
+      "status": "Failed",
+      "evidence": { "screenshots": [] },
+      "defect": {
+        "title": "OPS does not reflect shift start time edited from Facility Portal",
+        "severity": "Major",
+        "steps": ["Edit an open shift start time in Facility Portal", "Open the same shift in OPS"],
+        "expected": "Updated start time shown in OPS",
+        "actual": "Old start time shown in OPS"
+      }
+    },
+    {
+      "id": "SM-T003",
+      "title": "External worker sees edited shift in Agency Portal",
+      "type": "test-case",
+      "portal": "Agency Portal",
+      "role": "Agency Admin",
+      "steps": ["Log in to Agency Portal", "Open shift list"],
+      "expected": "Updated shift visible.",
+      "actual": "Not executed - blocked by SM-T002.",
+      "status": "Blocked"
+    }
+  ]
+}

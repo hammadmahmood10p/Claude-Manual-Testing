@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest",
+        "--browser", "chrome",
+        "--isolated",
+        "--caps", "vision,pdf,devtools",
+        "--viewport-size", "1440x900",
+        "--output-dir", "evidence/_scratch",
+        "--secrets", ".env",
+        "--timeout-action", "15000"
+      ]
+    }
+  }
+}

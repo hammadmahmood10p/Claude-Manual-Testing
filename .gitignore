@@ -1,0 +1,11 @@
+.env
+user.json
+node_modules/
+evidence/
+.playwright-mcp/
+projects/*/stories/*/inputs/
+projects/*/stories/*/runs/
+projects/*/smoke/
+qa-workbench/_spike/
+qa-workbench/node_modules/
+qa-workbench/web/dist/

@@ -1,0 +1,20 @@
+{
+  "approved": false,
+  "approvedAt": null,
+  "cases": [
+    {
+      "id": "<Xray key or STORY-TC1>",
+      "type": "Positive | Negative | Edge",
+      "title": "<Type>: Verify that <actor> <action/condition> <expected result>.",
+      "requirement": "<exact requirement text from story.md>",
+      "source": "xray | story-scenario | added",
+      "portal": "",
+      "role": "",
+      "preconditions": [],
+      "steps": [],
+      "expected": "",
+      "video": false,
+      "approved": false
+    }
+  ]
+}
