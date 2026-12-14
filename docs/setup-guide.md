@@ -46,6 +46,8 @@ Check these with your lead first, so you are not stuck halfway:
 
 Your lead creates the package on their PC with `npm run share` (see [Sharing and updating](#sharing-and-updating)) and sends you a file called `QA-Workbench_<date>.zip` through Teams or OneDrive.
 
+> Prefer Git? Clone the Workbench from GitHub instead: see [Setting up from Git](git-setup-guide.md). The clone has no projects; you get yours from the zip or create it.
+
 1. Save the zip to your **Downloads** folder.
 2. **Unblock it first** (this avoids "Windows protected your PC" warnings later): right-click the zip, choose **Properties**, tick **Unblock** at the bottom of the General tab (if it is there), click **OK**.
 3. Create the folder `C:\QA` (in File Explorer: open `C:\`, right-click an empty area, **New > Folder**, name it `QA`).

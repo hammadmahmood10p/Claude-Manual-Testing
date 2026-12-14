@@ -3,9 +3,9 @@ user.json
 node_modules/
 evidence/
 .playwright-mcp/
-projects/*/stories/*/inputs/
-projects/*/stories/*/runs/
-projects/*/smoke/
+# Projects stay on each person's PC: their settings, environments, stories and evidence are never pushed.
+# Share one with a teammate through npm run share.
+projects/
 qa-workbench/_spike/
 qa-workbench/node_modules/
 qa-workbench/web/dist/

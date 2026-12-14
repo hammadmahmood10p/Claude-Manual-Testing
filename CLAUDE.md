@@ -46,7 +46,7 @@ VS Code and the app. The tester should never have to explain the same path twice
 ```
 user.json                      # this user's name/browser for reports (local)
 .env                           # all projects' secrets, prefixed (local, git-ignored)
-projects/<id>/
+projects/<id>/                  # local to each PC, git-ignored (shared via npm run share, never via Git)
   project.md                   # brief: what the app is, portals, roles, login notes, known issues
   knowledge.md                 # app knowledge (memory): pages, workflows, test data; see below
   explore/<date>_<n>/          # read-only exploration sessions (goal.md, screenshots/)
@@ -64,7 +64,7 @@ projects/<id>/
     chat.json                  # the app's assistant chat history (written by the app only)
 templates/story/               # copy to start a new story; templates/results.sample.json = results schema
 tools/                         # build-report, smoke-login, inspect-login, xray-csv, setup.ps1, make-share-package, build-docs-pdf
-docs/                          # setup-guide.md, how-it-works.md, vscode-guide.md (+ PDFs), web-ui-spec.md
+docs/                          # setup-guide.md, git-setup-guide.md, how-it-works.md, vscode-guide.md (+ PDFs), web-ui-spec.md
 setup.cmd                      # one-time setup for a new PC (safe to re-run); `npm run share` packages the workspace
 ```
 

@@ -84,6 +84,7 @@ const DOCS = [
   { id: 'setup-guide', title: 'Setup guide', summary: 'Install and set up, step by step' },
   { id: 'how-it-works', title: 'How it works', summary: 'What was built, with flow diagrams' },
   { id: 'vscode-guide', title: 'Working in VS Code', summary: 'The same workflow with prompts' },
+  { id: 'git-setup-guide', title: 'Setting up from Git', summary: 'Clone the workspace and use it for your project' },
 ];
 const DOCS_DIR = path.join(ws.ROOT, 'docs');
 app.get('/api/docs', route(() => DOCS.filter((d) => fs.existsSync(path.join(DOCS_DIR, `${d.id}.md`)))));

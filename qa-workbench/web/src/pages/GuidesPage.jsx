@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { BookMarked, Printer, Rocket, Workflow, Code2, FileText } from 'lucide-react';
+import { BookMarked, Printer, Rocket, Workflow, Code2, FileText, GitBranch } from 'lucide-react';
 import { useResource } from '../lib/api.js';
 import { href } from '../lib/router.js';
 import { Button, Card, Empty, Skeleton, stagger, timeAgo } from '../components/ui.jsx';
 import Markdown, { slugify } from '../components/Markdown.jsx';
 
-const ICONS = { 'setup-guide': Rocket, 'how-it-works': Workflow, 'vscode-guide': Code2 };
+const ICONS = { 'setup-guide': Rocket, 'how-it-works': Workflow, 'vscode-guide': Code2, 'git-setup-guide': GitBranch };
 
 // The guides in docs/ (the same files open in VS Code), with flow diagrams and a table of contents.
 export default function GuidesPage({ doc }) {

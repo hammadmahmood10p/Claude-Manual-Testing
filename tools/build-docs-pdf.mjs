@@ -10,6 +10,7 @@ const port = args.includes('--port') ? Number(args[args.indexOf('--port') + 1]) 
 const GUIDES = [
   { id: 'setup-guide', file: 'QA-Workbench-Setup-Guide.pdf', title: 'QA Workbench: Setup Guide' },
   { id: 'how-it-works', file: 'QA-Workbench-How-It-Works.pdf', title: 'QA Workbench: How It Works' },
+  { id: 'git-setup-guide', file: 'QA-Workbench-Git-Setup-Guide.pdf', title: 'QA Workbench: Setting Up from Git' },
 ];
 
 const browser = await chromium.launch({ channel: 'chrome' });
