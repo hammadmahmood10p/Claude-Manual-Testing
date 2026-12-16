@@ -79,6 +79,12 @@ You get: `story.md` plus a short list of open questions. Answer them in the chat
 For question 2: a Flex worker should NOT see the bonus banner.
 ```
 
+Clickable prototype (optional, skip it when there is none): add it in the app (Intake > **3 · Clickable prototype** > **Add prototype**); it is saved in `projects/<id>/prototypes/` and linked to the story. With the app running, review it from VS Code:
+```
+Review the clickable prototype for shiftmed SM-1234 against its requirements
+(http://localhost:4781/shiftmed/<prototype id>/index.html) and write prototype-review.md.
+```
+
 ### Step 2: Test design (Positive, Negative and Edge cases)
 ```
 Design the test cases for shiftmed SM-1234: Positive, Negative and Edge cases per requirement,

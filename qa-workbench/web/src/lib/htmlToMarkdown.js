@@ -37,14 +37,29 @@ function inline(node) {
 
 const clean = (s) => s.split('\n').map((l) => l.replace(/^ +(?=\S)/, '').replace(/ +$/, (m) => (m.length >= 2 ? '  ' : ''))).join('\n').trim();
 
+// Ordered-list numbering: the list's own type / list-style-type, else (Jira) its nesting depth.
+let depthStyles = false;
+const ROMAN = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+const roman = (n) => ROMAN.reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
+const alpha = (n) => { let s = ''; while (n > 0) { n--; s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26); } return s; };
+const listStyle = (node, depth) => {
+  const css = (node.getAttribute('style') || '').match(/list-style-type\s*:\s*([a-z-]+)/i)?.[1];
+  const type = node.getAttribute('type');
+  if (type && /^[aAiI1]$/.test(type)) return type;
+  if (css) return { 'lower-alpha': 'a', 'lower-latin': 'a', 'upper-alpha': 'A', 'upper-latin': 'A', 'lower-roman': 'i', 'upper-roman': 'I' }[css.toLowerCase()] || '1';
+  return depthStyles ? ['1', 'a', 'i'][depth % 3] : '1';
+};
+const numberAs = (style, n) => (style === 'a' ? alpha(n) : style === 'A' ? alpha(n).toUpperCase() : style === 'i' ? roman(n) : style === 'I' ? roman(n).toUpperCase() : String(n));
+
 function list(node, depth) {
   const ordered = node.nodeName === 'OL';
+  const style = ordered ? listStyle(node, depth) : null;
   let n = Number(node.getAttribute('start')) || 1;
   const pad = '   '.repeat(depth);
   const lines = [];
   for (const li of node.children) {
     if (li.nodeName !== 'LI') { if (li.nodeName === 'UL' || li.nodeName === 'OL') lines.push(list(li, depth + 1)); continue; }
-    const marker = ordered ? `${n++}.` : '-';
+    const marker = ordered ? `${numberAs(style, n++)}.` : '-';
     const text = [];
     const nested = [];
     let run = '';
@@ -92,6 +107,9 @@ function blocks(node, out) {
 }
 
 export function htmlToMarkdown(html) {
+  // Jira and Confluence (their editor marks copied HTML with data-pm-slice) draw nested numbered lists as
+  // 1. / a. / i. by nesting depth without saying so in the HTML; keep those markers.
+  depthStyles = /data-pm-slice|ak-renderer|ak-editor/i.test(html);
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const out = [];
   blocks(doc.body, out);

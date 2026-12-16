@@ -6,6 +6,7 @@ import { href, go } from '../lib/router.js';
 import Markdown, { sectionItems } from '../components/Markdown.jsx';
 import { Button, Card, Segmented, useToast, stagger, ease } from '../components/ui.jsx';
 import { pastedMarkdown } from '../lib/htmlToMarkdown.js';
+import PrototypeCard from './PrototypeCard.jsx';
 
 const ACCEPT = '.png,.jpg,.jpeg,.webp,.gif,.pdf,.html,.htm,.txt,.md,.csv';
 const withoutSection = (md, title) => String(md || '').replace(new RegExp(`^##\\s+${title}\\s*\\n[\\s\\S]*?(?=^##\\s|(?![\\s\\S]))`, 'mi'), '');
@@ -162,8 +163,10 @@ export default function IntakeTab({ projectId, s, agent }) {
 
       <StoryEditor projectId={projectId} s={s} extracted={extracted} {...stagger(1)} />
 
+      <PrototypeCard projectId={projectId} s={s} extracted={extracted} {...stagger(2)} />
+
       {extracted && (
-        <motion.div className="card next-step" {...stagger(2)}>
+        <motion.div className="card next-step" {...stagger(3)}>
           <span className="next-icon"><ArrowRight size={20} /></span>
           <div>
             <b>Intake looks right?</b>
@@ -174,7 +177,7 @@ export default function IntakeTab({ projectId, s, agent }) {
         </motion.div>
       )}
 
-      {extracted && questions.length > 0 && <OpenQuestions projectId={projectId} storyKey={s.key} questions={questions} agent={agent} {...stagger(3)} />}
+      {extracted && questions.length > 0 && <OpenQuestions projectId={projectId} storyKey={s.key} questions={questions} agent={agent} {...stagger(4)} />}
     </div>
   );
 }

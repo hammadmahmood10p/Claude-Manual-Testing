@@ -285,7 +285,8 @@ Environment: ${run.env}${env.sprint ? ` (${env.sprint})` : ''}. Use only these U
 ${portals}
 Credentials - type the secret NAME exactly as shown; it is replaced with the real value when typed. Never write values anywhere:
 ${creds}
-Before starting, read projects/${project}/project.md (login notes, known issues), projects/${project}/knowledge.md (where pages are, workflows, test data) and the full cases in ${rel(run.storyDir)}/test-design.json.
+Before starting, read projects/${project}/project.md (login notes, known issues), projects/${project}/knowledge.md (where pages are, workflows, test data) and the full cases in ${rel(run.storyDir)}/test-design.json.${fs.existsSync(path.join(run.storyDir, 'prototype-review.md')) ? `
+The story's clickable prototype was reviewed: ${rel(run.storyDir)}/prototype-review.md (with screenshots of each screen) shows how the screens are meant to look and flow. Use it to find your way. Judge each case by its expected result and the requirements, not by the prototype; if the application differs from the prototype in a way the requirements don't settle, say so in "actual" and in the progress note.` : ''}
 
 Cases to execute, in this order:
 ${list}
@@ -544,6 +545,94 @@ export function startExplore(project, { goal, env, portal, mode = 'standard' } =
   return runState(project, EXPLORE);
 }
 
+// ---------- prototype review (the story's clickable prototypes against its requirements) ----------
+export const reviewKey = (key) => `_review~${key}`; // never a valid story key
+const hasRequirements = (md) => {
+  const sec = (String(md || '').replace(/<!--[\s\S]*?-->/g, '').match(/^##\s+Requirements[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m) || [])[1] || '';
+  return sec.trim().length > 0 && !/<extracted from the inputs>/.test(sec);
+};
+
+function reviewPrompt(run) {
+  const storyRel = rel(run.storyDir);
+  const list = run.prototypes.map((p) => `- ${p.name}: ${p.url}${p.focus ? `\n  For this story: ${p.focus}` : ''}\n  Pages: ${p.pages.slice(0, 25).join(', ')}${p.pages.length > 25 ? ` (+${p.pages.length - 25} more)` : ''}`).join('\n');
+  return `Review the clickable prototype${run.prototypes.length === 1 ? '' : 's'} for story ${run.storyKey} against its requirements, so the test design and the test run know how each requirement is meant to look and behave.
+Prototypes (open only these addresses; they are local mock-ups with no real data, so clicking, typing and submitting anything in them is fine):
+${list}
+Read ${storyRel}/story.md first (requirements, scenarios, Xray cases, clarifications), then projects/${run.project}/project.md and knowledge.md.
+
+How to review:
+1. Open the prototype and find the screens this story's requirements are about. A prototype may cover the whole sprint: use the "For this story" note and the requirement wording to find the right part, and only note how you got there for the rest.
+2. Go through the requirements one by one and try each like a careful tester: the main flow first, then what the requirement says must not happen, empty and invalid input, limits, cancelling and going back. One action at a time; check the page after each action (browser_snapshot).
+3. browser_take_screenshot { filename: "screenshots/<nn>-<what>.png" } of each key screen and state (numbered in the order you saw them). Files are saved in the review folder ${rel(run.dir)}/ automatically.
+4. Write ${storyRel}/prototype-review.md (replace it if it exists) in this layout:
+   # Prototype review: ${run.storyKey}
+   Prototype: <name and start page> · Reviewed ${today()} by ${run.tester} · Screenshots: prototype-review/${run.name}/screenshots/
+   ## Summary
+   (2-4 lines: what the prototype shows for this story, and counts: Matches / Differs / Not shown)
+   ## By requirement
+   ### <the requirement's own heading or first words>
+   - **Prototype:** Matches | Differs | Not shown
+   - **What it does:** the behaviour you saw, step by step where it matters
+   - **Exact UI text:** labels, buttons, messages and validation text exactly as shown, in quotes
+   - **Screens:** the screenshot file names
+   - **Test notes:** what this means for testing (extra negative or edge checks the prototype reveals, data needed)
+   ## Screens and flow
+   (how the screens connect for this story: "Profile > Edit photo > Crop > Save", one line per path)
+   ## Differences and gaps
+   (each place where the prototype and the requirements disagree, or something the requirements need that the prototype doesn't show, or the prototype shows something the requirements never mention)
+5. Add each difference or gap as a specific question at the end of "## Open questions" in story.md (skip any already asked; change nothing else in story.md).
+6. App knowledge: you may add a screen or flow that clearly belongs to the real application as an entry with Status "Unverified", Source "Prototype · ${today()}" and a Note "Seen in the prototype; confirm in the application". Never mark anything Confirmed.
+The requirements in story.md are the source of truth: never change them to match the prototype. Use mcp__workbench__ask_user only if you are truly stuck (the prototype doesn't load, or you can't tell which part is this story).
+Reply with 2-4 short lines: counts of Matches / Differs / Not shown and how many open questions you added.`;
+}
+
+const reviewSystemPrompt = (run) => `You are helping ${run.tester} understand a story's clickable prototype before designing test cases, inside the QA Workbench app (project "${run.project}", story ${run.storyKey}).
+You can read workspace files and write only ${rel(run.storyDir)}/prototype-review.md, ${rel(run.storyDir)}/story.md (only its Open questions section), files in ${rel(run.dir)}/ and the project's knowledge.md. The browser is a real, visible Chrome window controlled through the Playwright tools, showing local prototype pages only.
+All hard rules in CLAUDE.md apply: nothing you type or write may mention Claude, AI, bots or automation; test data must look human-entered.
+Never edit test-design.json or status.json.
+
+${knowledgeRules(run.project)}`;
+
+export function startPrototypeReview(project, key, prototypes, emit, port, protoPort) {
+  const sdir = storyDir(project, key);
+  const id = `${project}/${reviewKey(key)}`;
+  const prev = runs.get(id);
+  if (prev && prev.state !== 'done') throw new HttpError(409, 'A prototype review is already running for this story');
+  if (!prototypes.length) throw new HttpError(400, 'Add a prototype to this story first');
+  if (prototypes.some((p) => !p.entry)) throw new HttpError(400, `${prototypes.find((p) => !p.entry).name} has no HTML page to open`);
+  if (!hasRequirements(fs.readFileSync(path.join(sdir, 'story.md'), 'utf8'))) throw new HttpError(400, 'Extract the requirements first: the review checks the prototype against them');
+  const { project: projectJson, environments } = getProject(project);
+  const base = path.join(sdir, 'prototype-review');
+  const name = nextRunName(base);
+  const dir = path.join(base, name);
+  fs.mkdirSync(path.join(dir, 'screenshots'), { recursive: true });
+  const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
+  const user = getUser();
+  const run = {
+    id: crypto.randomBytes(8).toString('hex'), token: crypto.randomBytes(24).toString('hex'), kind: 'prototype', portal: null,
+    goal: prototypes.map((p) => `${p.name}${p.focus ? ` (${p.focus})` : ''}`).join('\n'),
+    project, key: reviewKey(key), storyKey: key, name, dir, storyDir: sdir, projectJson, env: environments.current || 'prototype',
+    hosts: [`localhost:${protoPort}`, `127.0.0.1:${protoPort}`], mode: 'off', port, emit,
+    prototypes: prototypes.map((p) => ({ ...p, url: `http://localhost:${protoPort}/${project}/${p.id}/${enc(p.entry)}` })),
+    tester: user.name || 'the QA engineer', cases: [], progress: {}, current: null,
+    state: 'starting', paused: false, stopping: false, steps: [], gates: new Map(), remember: new Set(), warnings: [],
+    startedAt: Date.now(), endedAt: null, error: null, summary: null, child: null,
+  };
+  runs.set(id, run);
+  byId.set(run.id, run);
+  addStep(run, `Prototype review ${name}: ${prototypes.map((p) => p.name).join(', ')}`, { kind: 'control' });
+  try {
+    spawnRun(run);
+    run.state = 'running';
+    run.child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: reviewPrompt(run) } }) + '\n');
+    addStep(run, 'Opening Chrome…', { kind: 'control' });
+  } catch (e) {
+    run.state = 'done'; run.error = e.message; run.endedAt = Date.now();
+    throw e;
+  }
+  return runState(project, run.key);
+}
+
 // ---------- process ----------
 function spawnRun(run) {
   const cli = claudePath();
@@ -561,14 +650,17 @@ function spawnRun(run) {
     },
   };
   const runRel = rel(run.dir);
+  const storyRel = rel(run.storyDir);
+  const reviewFiles = run.kind === 'prototype' ? [`Edit(${storyRel}/story.md)`, `Edit(${storyRel}/prototype-review.md)`, `Write(${storyRel}/prototype-review.md)`] : [];
+  const sysPrompt = run.kind === 'explore' ? exploreSystemPrompt(run) : run.kind === 'prototype' ? reviewSystemPrompt(run) : systemPrompt(run);
   const args = [
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
     '--strict-mcp-config', '--mcp-config', JSON.stringify(mcp),
     ...(mobile ? ['--chrome'] : []),
     '--permission-prompt-tool', 'mcp__workbench__approve',
-    '--allowedTools', 'Read', 'Glob', 'Grep', 'ToolSearch', `Edit(${runRel}/**)`, `Write(${runRel}/**)`, `Edit(projects/${run.project}/knowledge.md)`, `Write(projects/${run.project}/knowledge.md)`, 'mcp__workbench__progress', 'mcp__workbench__ask_user', ...(mobile ? ['mcp__workbench__save_evidence'] : []),
+    '--allowedTools', 'Read', 'Glob', 'Grep', 'ToolSearch', `Edit(${runRel}/**)`, `Write(${runRel}/**)`, `Edit(projects/${run.project}/knowledge.md)`, `Write(projects/${run.project}/knowledge.md)`, ...reviewFiles, 'mcp__workbench__progress', 'mcp__workbench__ask_user', ...(mobile ? ['mcp__workbench__save_evidence'] : []),
     '--disallowedTools', 'Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Read(.env)', 'Read(**/.env)',
-    '--append-system-prompt', run.kind === 'explore' ? exploreSystemPrompt(run) : systemPrompt(run),
+    '--append-system-prompt', sysPrompt,
   ];
   const env = { ...process.env, MCP_TOOL_TIMEOUT: String(24 * 3600_000) };
   delete env.ANTHROPIC_API_KEY; // always the user's own Claude login
@@ -597,7 +689,7 @@ function onMessage(run, m) {
     const file = path.join(run.storyDir, 'status.json');
     const st = readJson(file, {});
     st.sessions = st.sessions || [];
-    if (!st.sessions.some((x) => x.id === m.session_id)) { st.sessions.push({ id: m.session_id, via: 'app', kind: 'run', run: run.name, startedAt: new Date().toISOString() }); writeJson(file, st); }
+    if (!st.sessions.some((x) => x.id === m.session_id)) { st.sessions.push({ id: m.session_id, via: 'app', kind: run.kind === 'prototype' ? 'prototype-review' : 'run', run: run.name, startedAt: new Date().toISOString() }); writeJson(file, st); }
     const missing = (m.mcp_servers || []).filter((s) => s.status !== 'connected').map((s) => s.name);
     if (missing.length) addStep(run, `Could not start: ${missing.join(', ')}`, { kind: 'blocked' });
     return;
@@ -631,6 +723,16 @@ function finish(run, { error, text }) {
     run.summary = trunc(String(text || run.lastText || '').replace(/\*\*|`|^#+\s*/gm, ''), 900) || null;
     run.state = 'done'; run.endedAt = Date.now();
     addStep(run, run.stopping ? 'Exploration stopped by you' : error ? `Exploration ended with an error: ${trunc(error, 200)}` : 'Exploration finished. App knowledge is updated.', { kind: run.stopping || error ? 'blocked' : 'control' });
+    return;
+  }
+  if (run.kind === 'prototype') {
+    run.summary = trunc(String(text || run.lastText || '').replace(/\*\*|`|^#+\s*/gm, ''), 900) || null;
+    const file = path.join(run.storyDir, 'prototype-review.md');
+    if (!run.stopping && !error && !(fs.existsSync(file) && fs.statSync(file).mtimeMs >= run.startedAt)) run.warnings.push('prototype-review.md was not written. Ask the assistant, or review again.');
+    const hits = fs.existsSync(file) ? findBanned(fs.readFileSync(file, 'utf8')) : [];
+    if (hits.length) run.warnings.push(`Wording check: prototype-review.md mentions ${hits.map((h) => `“${h}”`).join(', ')}.`);
+    run.state = 'done'; run.endedAt = Date.now();
+    addStep(run, run.stopping ? 'Review stopped by you' : error ? `Review ended with an error: ${trunc(error, 200)}` : 'Review finished. See Prototype review on the Intake tab.', { kind: run.stopping || error ? 'blocked' : 'control' });
     return;
   }
   addStep(run, run.stopping ? 'Run stopped by you' : error ? `Run ended with an error: ${trunc(error, 200)}` : 'All cases done. Building the report…', { kind: run.stopping || error ? 'blocked' : 'control' });

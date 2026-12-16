@@ -53,13 +53,15 @@ projects/<id>/                  # local to each PC, git-ignored (shared via npm 
   project.json                 # name, secretsPrefix, branding, platforms, portals (+login flow), roles
   environments.json            # sprints: { current, environments: { <env>: { sprint, startDate?, endDate?, <portal envKey>: url } } }
   smoke/runs/<date>_<n>/       # smoke-check runs
+  prototypes/<protoId>/        # clickable prototype library: prototype.json (name, sprint, entry page) + site/ (its files)
   stories/<KEY>/
     inputs/                    # screenshots / PDFs / text from Jira & Xray, as given
     story.md                   # extracted requirements, scenarios, Xray cases
+    prototype-review.md        # the clickable prototype checked against the requirements (+ prototype-review/<date>_<n>/screenshots/)
     test-design.json           # expanded cases + approval flags
     runs/<date>_<n>/           # results.json, screenshots/, videos/, traces/, report.html, report.pdf
     bugs.md                    # Jira-ready bug drafts
-    status.json                # stage, title, platforms [Web|Android|iOS] (+ platform "Web, Android"), sprint (<env> key), lock, session ids (via "app" or "vscode")
+    status.json                # stage, title, platforms [Web|Android|iOS] (+ platform "Web, Android"), sprint (<env> key), prototypes [{id, focus}], lock, session ids (via "app" or "vscode")
     <KEY>.csv                  # Xray import file (npm run xray-csv)
     chat.json                  # the app's assistant chat history (written by the app only)
 templates/story/               # copy to start a new story; templates/results.sample.json = results schema
@@ -81,12 +83,23 @@ environment name, `sprint` its display name. Runs default to the story's sprint 
    titles as `###` headings, Given/When/Then lines as bullets with the keyword in bold, nested sub-lists,
    tables; never one flat numbered list), and file reusable navigation/workflow/test-data
    facts into `knowledge.md`. Ask about gaps that the knowledge doesn't already answer.
+   - **Prototype review** (optional: only when the story has a clickable HTML prototype, after extraction, and
+     only when the tester asks; never wait for one): prototypes live in the project library `prototypes/<protoId>/site/`, one can serve
+     several stories of a sprint; the story links them in `status.json` → `prototypes` with a `focus` note.
+     With the app running they are served at `http://localhost:4781/<project>/<protoId>/<page>` (open them
+     only there). Try every requirement in the prototype (clicking/submitting is fine: no real data),
+     screenshot key screens into `prototype-review/<date>_<n>/screenshots/`, and write `prototype-review.md`
+     (Summary; By requirement: Prototype Matches|Differs|Not shown, What it does, Exact UI text, Screens,
+     Test notes; Screens and flow; Differences and gaps). Add each difference/gap to story.md's Open
+     questions. The requirements stay the source of truth: never change them to match the prototype.
 2. **Design** (`stage: design`): write Positive, Negative and Edge cases per requirement into
    `test-design.json` (preconditions, steps, expected, portal, role; `video: true` for story scenarios).
    - `type`: Positive | Negative | Edge. `title` (Xray Summary): `<Type>: Verify that <actor> <action/condition>
      <expected result>.`, the whole scenario, meaningful on its own, UI labels/quoted text/permission codes
      exact; never generic ("Verify Save button"). Provided cases (came with the story, from Xray or any tool; `source: "xray"`) keep their key and title as given and come first; designed cases follow.
    - `requirement` (Xray Description): the exact requirement text the case covers, word for word.
+   - If `prototype-review.md` exists, use its exact UI text, flow, validations and empty states (as Negative
+     and Edge cases); where the prototype differs, follow the requirement; no cases for prototype-only behaviour.
    - Order Positive, then Negative, then Edge. Show the cases to the user; set `approved` only when they
      approve. **Never execute unapproved cases.**
    - Xray export: `npm run xray-csv -- projects/<id>/stories/<KEY>` → `<KEY>.csv`

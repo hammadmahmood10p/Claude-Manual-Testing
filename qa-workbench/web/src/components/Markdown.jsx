@@ -33,17 +33,46 @@ const lineBreaks = (raw) => raw.map((l, k) => (
   <Fragment key={k}>{k > 0 && (/ {2,}$/.test(raw[k - 1]) ? <br /> : ' ')}{inline(l.trim(), k)}</Fragment>
 ));
 
-// Lists, nested by indentation, with blank lines allowed between items (as pasted from Jira).
-const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+// Lists, nested by indentation, with blank lines allowed between items (as pasted from Jira). Markers:
+// - * +, 1. 1), and the outline styles Jira stories use: a. b. / A. B. and i. ii. / I. II.
+const ITEM = /^(\s*)([-*+]|\d+[.)]|[a-zA-Z][.)]|[ivxlcdm]{2,6}[.)]|[IVXLCDM]{2,6}[.)])\s+(.*)$/;
 const indentOf = (l) => l.replace(/\t/g, '    ').match(/^ */)[0].length;
 const nextFilled = (lines, i) => { while (i < lines.length && !lines[i].trim()) i++; return i; };
+const ROMAN = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+const romanValue = (r) => [...r.toLowerCase()].reduce((t, ch, k, all) => t + (ROMAN[ch] < (ROMAN[all[k + 1]] || 0) ? -ROMAN[ch] : ROMAN[ch]), 0);
+const isRoman = (t) => /^[ivxlcdm]+$/i.test(t);
+// A list's style comes from its first marker: i/ii/iv start a roman list, other letters an alphabetic
+// one; later markers are read in that style (so i. after h. is the ninth letter, not roman one).
+const markerKind = (mk) => {
+  const t = mk.replace(/[.)]$/, '');
+  if (/^[-*+]$/.test(mk)) return 'ul';
+  if (/^\d/.test(t)) return '1';
+  const lower = t === t.toLowerCase();
+  if (t.length > 1 || /^i$/i.test(t)) return lower ? 'i' : 'I';
+  return lower ? 'a' : 'A';
+};
+const fits = (kind, mk) => {
+  const t = mk.replace(/[.)]$/, '');
+  if (kind === 'ul') return /^[-*+]$/.test(mk);
+  if (kind === '1') return /^\d+$/.test(t);
+  if (kind === 'a' || kind === 'A') return t.length === 1 && /[a-z]/i.test(t) && (t === t.toLowerCase()) === (kind === 'a');
+  return isRoman(t) && (t === t.toLowerCase()) === (kind === 'i');
+};
+const valueOf = (kind, mk) => {
+  const t = mk.replace(/[.)]$/, '');
+  if (kind === '1') return parseInt(t, 10);
+  if (kind === 'a' || kind === 'A') return t.toLowerCase().charCodeAt(0) - 96;
+  if (kind === 'i' || kind === 'I') return romanValue(t);
+  return 1;
+};
 function parseList(lines, i, base) {
-  const ordered = /^\d/.test(lines[i].trim());
-  const list = { ordered, start: ordered ? parseInt(lines[i].trim(), 10) : 1, items: [] };
+  const first = lines[i].match(ITEM)[2];
+  const kind = markerKind(first);
+  const list = { kind, ordered: kind !== 'ul', start: valueOf(kind, first), items: [] };
   while (i < lines.length) {
     const j = nextFilled(lines, i);
     const m = j < lines.length && lines[j].match(ITEM);
-    if (!m || indentOf(lines[j]) !== base || /^\d/.test(m[2]) !== ordered) break;
+    if (!m || indentOf(lines[j]) !== base || !fits(kind, m[2])) break;
     i = j + 1;
     const item = { text: [m[3]], children: [] };
     while (i < lines.length) {
@@ -56,10 +85,11 @@ function parseList(lines, i, base) {
   }
   return { list, i };
 }
+const LIST_STYLE = { a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman' };
 function ListView({ list }) {
   const L = list.ordered ? 'ol' : 'ul';
   return (
-    <L start={list.ordered && list.start !== 1 ? list.start : undefined}>
+    <L start={list.ordered && list.start !== 1 ? list.start : undefined} style={LIST_STYLE[list.kind] ? { listStyleType: LIST_STYLE[list.kind] } : undefined}>
       {list.items.map((it, k) => <li key={k}>{lineBreaks(it.text)}{it.children.map((c, j) => <ListView key={j} list={c} />)}</li>)}
     </L>
   );

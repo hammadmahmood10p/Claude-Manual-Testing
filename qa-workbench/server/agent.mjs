@@ -42,7 +42,7 @@ Do not invent requirements. Reply with a 2-4 line summary (counts of requirement
   design: () => ({
     label: 'Design the test cases',
     prompt: `Do the TEST DESIGN for this story.
-Use story.md (requirements, scenarios, Xray cases), the project brief and App knowledge. When a step reaches a page or workflow recorded in App knowledge, write it as one short step using the entry's name (e.g. "Go to Shift Dash", "Create a shift on Shift Dash for tomorrow 9:00 AM - 5:00 PM") instead of repeating its path.
+Use story.md (requirements, scenarios, Xray cases), the project brief and App knowledge. If prototype-review.md exists (the tester's review of the clickable prototype), use it too: its exact UI text for labels, buttons and messages in steps and expected results; its screens and flow for the steps; its validations, empty states and limits as Negative and Edge cases. The requirements stay the source of truth: where the review says the prototype Differs, follow the requirement (and any Clarification), and don't write cases for behaviour only the prototype shows. When a step reaches a page or workflow recorded in App knowledge, write it as one short step using the entry's name (e.g. "Go to Shift Dash", "Create a shift on Shift Dash for tomorrow 9:00 AM - 5:00 PM") instead of repeating its path.
 
 Which cases:
 - Go through the requirements one by one and write Positive, Negative and Edge cases for each, as the requirement supports: at least one Positive; a Negative where the requirement says what must not happen, who must not see or do something, or what is disabled/hidden/rejected; an Edge for boundaries, limits, timing, changed or reverted answers, combinations and empty states. Don't pad: no case that only restates another.
@@ -103,7 +103,7 @@ const systemPrompt = (project, key, dir) => {
   const rel = path.relative(ROOT, dir).replace(/\\/g, '/');
   const user = getUser();
   return `You are assisting ${user.name || 'the QA engineer'} inside the QA Workbench app, working on project "${project}", story ${key}.
-Story folder: ${rel}/ (inputs/, story.md, test-design.json, bugs.md, runs/). Project brief: projects/${project}/project.md — read it first.
+Story folder: ${rel}/ (inputs/, story.md, prototype-review.md when the clickable prototype has been reviewed, test-design.json, bugs.md, runs/). Project brief: projects/${project}/project.md — read it first.
 This is a desk session: you can read workspace files and write files only inside the story folder, plus the project's knowledge.md. There is no browser and no shell here; never try to execute tests.
 The app manages status.json and approvals: never edit status.json, and never set "approved": true on a test case.
 The user reads your replies in a small chat panel: keep them short and plain (no long markdown tables), and refer to test cases by id.

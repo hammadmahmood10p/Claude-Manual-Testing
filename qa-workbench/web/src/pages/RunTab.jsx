@@ -191,6 +191,8 @@ export function LiveRun({ run, setRun, runBase, cases = [], shotUrl }) {
     try { setRun(await api(`${runBase}/${what}`, { method: 'POST' })); } catch (e) { toast(e.message, 'err'); }
   };
   const explore = run.kind === 'explore';
+  const review = run.kind === 'prototype';
+  const open = explore || review; // no case list: progress is open-ended
   const done = Object.values(run.progress).filter((x) => x.status === 'finished').length;
   const state = run.state === 'finishing' ? 'Finishing' : run.paused ? 'Paused' : pending.length ? 'Needs you' : run.state === 'starting' ? 'Starting' : 'Running';
 
@@ -200,14 +202,14 @@ export function LiveRun({ run, setRun, runBase, cases = [], shotUrl }) {
         <span className={`run-orb ${run.paused ? 'paused' : pending.length ? 'attn' : ''}`}><span /></span>
         <div>
           <div className="row-gap"><b className="mono">{run.run}</b><span className={`badge ${pending.length ? 'blocked' : run.paused ? 'idle' : 'pass'}`}>{state}</span></div>
-          <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>{run.target === 'mobile' ? `Mobile${run.device ? ` (${run.device})` : ''} · ` : ''}{run.env} · {explore ? 'exploring, read-only' : `${done}/${run.cases.length} done`} · approvals: {MODES.find((m) => m.value === run.mode)?.label}</div>
+          <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>{run.target === 'mobile' ? `Mobile${run.device ? ` (${run.device})` : ''} · ` : ''}{run.env} · {review ? 'reviewing the prototype · no approvals needed' : <>{explore ? 'exploring, read-only' : `${done}/${run.cases.length} done`} · approvals: {MODES.find((m) => m.value === run.mode)?.label}</>}</div>
         </div>
-        {explore ? <div className="run-progress indeterminate"><span /></div> : <div className="run-progress"><motion.span animate={{ width: `${(done / run.cases.length) * 100}%` }} transition={{ duration: 0.5, ease }} /></div>}
+        {open ? <div className="run-progress indeterminate"><span /></div> : <div className="run-progress"><motion.span animate={{ width: `${(done / run.cases.length) * 100}%` }} transition={{ duration: 0.5, ease }} /></div>}
         <span className="run-timer"><Timer size={14} /> {dur(now - run.startedAt)}</span>
         {run.state === 'running' && (run.paused
           ? <Button icon={Play} onClick={() => ctl('resume')}>Resume</Button>
           : <Button icon={Pause} onClick={() => ctl('pause')} title="Holds the next browser action">Pause</Button>)}
-        {run.state !== 'finishing' && <Button variant="danger" icon={Square} onClick={() => ctl('stop')} title={explore ? 'What was learned so far stays in App knowledge' : 'Unfinished cases stay Not Executed; the report is built from what was done'}>{confirmStop ? 'Click again to stop' : 'Stop'}</Button>}
+        {run.state !== 'finishing' && <Button variant="danger" icon={Square} onClick={() => ctl('stop')} title={review ? 'Screenshots taken so far are kept' : explore ? 'What was learned so far stays in App knowledge' : 'Unfinished cases stay Not Executed; the report is built from what was done'}>{confirmStop ? 'Click again to stop' : 'Stop'}</Button>}
       </Card>
 
       <AnimatePresence initial={false}>
@@ -216,9 +218,9 @@ export function LiveRun({ run, setRun, runBase, cases = [], shotUrl }) {
 
       <div className="run-grid">
         <div className="run-col">
-          {explore ? (
+          {open ? (
             <Card {...stagger(1)}>
-              <div className="card-head"><Compass size={16} /><h3>Learning</h3></div>
+              <div className="card-head"><Compass size={16} /><h3>{review ? 'Prototype' : 'Learning'}</h3></div>
               <div className="card-body explore-goal">{run.goal}</div>
             </Card>
           ) : (

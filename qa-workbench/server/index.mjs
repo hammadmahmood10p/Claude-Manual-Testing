@@ -11,9 +11,11 @@ import * as agent from './agent.mjs';
 import * as runs from './runs.mjs';
 import * as bugs from './bugs.mjs';
 import * as knowledge from './knowledge.mjs';
+import * as proto_ from './prototypes.mjs';
 import { scanBannedWords } from './checks.mjs';
 
 const PORT = Number(process.env.QA_WORKBENCH_PORT || 4780);
+const PROTO_PORT = Number(process.env.QA_WORKBENCH_PROTO_PORT || PORT + 1);
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'dist');
 const app = express();
 
@@ -182,8 +184,35 @@ app.get('/api/projects/:id/stories/:key/agent', route((req) => agent.agentState(
 app.post('/api/projects/:id/stories/:key/agent', route((req) => agent.send(req.params.id, req.params.key, req.body, emit)));
 app.post('/api/projects/:id/stories/:key/agent/stop', route((req) => agent.stop(req.params.id, req.params.key, emit)));
 
-// Test runs (web execution).
+// Clickable prototypes: a per-project library (usually one per sprint), linked to stories and reviewed
+// against their requirements in a browser session (runs.startPrototypeReview).
 const story = (req) => [req.params.id, req.params.key];
+const proto = (req) => [req.params.id, req.params.pid];
+const MAX_UPLOAD = Math.max(proto_.MAX_PROTO_FILE, 200 * 1024 * 1024);
+app.get('/api/projects/:id/prototypes', route((req) => ({ port: PROTO_PORT, prototypes: proto_.listPrototypes(req.params.id) })));
+app.post('/api/projects/:id/prototypes', route((req) => proto_.createPrototype(req.params.id, req.body || {})));
+app.patch('/api/projects/:id/prototypes/:pid', route((req) => proto_.updatePrototype(...proto(req), req.body || {})));
+app.delete('/api/projects/:id/prototypes/:pid', route((req) => proto_.deletePrototype(...proto(req))));
+// One file per request, at its path inside the prototype (?path=css/site.css); or a whole .zip.
+app.put('/api/projects/:id/prototypes/:pid/file', express.raw({ type: () => true, limit: proto_.MAX_PROTO_FILE }),
+  route((req) => proto_.addPrototypeFile(...proto(req), String(req.query.path || ''), req.body)));
+app.put('/api/projects/:id/prototypes/:pid/zip', express.raw({ type: () => true, limit: MAX_UPLOAD }),
+  route((req) => proto_.addPrototypeZip(...proto(req), req.body)));
+app.get('/api/projects/:id/stories/:key/prototypes', route((req) => ({ port: PROTO_PORT, ...proto_.storyPrototypes(...story(req)) })));
+app.put('/api/projects/:id/stories/:key/prototypes', route((req) => ({ port: PROTO_PORT, ...proto_.setStoryPrototypes(...story(req), req.body?.prototypes) })));
+const review = (req) => [req.params.id, runs.reviewKey(req.params.key)];
+app.get('/api/projects/:id/stories/:key/prototype-review', route((req) => runs.runState(...review(req))));
+app.post('/api/projects/:id/stories/:key/prototype-review', route((req) => {
+  const linked = proto_.storyPrototypes(...story(req)).linked;
+  const only = Array.isArray(req.body?.ids) && req.body.ids.length ? linked.filter((p) => req.body.ids.includes(p.id)) : linked;
+  return runs.startPrototypeReview(...story(req), only, emit, PORT, PROTO_PORT);
+}));
+app.post('/api/projects/:id/stories/:key/prototype-review/pause', route((req) => runs.setPaused(...review(req), true)));
+app.post('/api/projects/:id/stories/:key/prototype-review/resume', route((req) => runs.setPaused(...review(req), false)));
+app.post('/api/projects/:id/stories/:key/prototype-review/stop', route((req) => runs.stopRun(...review(req))));
+app.post('/api/projects/:id/stories/:key/prototype-review/gates/:gid', route((req) => { runs.decide(...review(req), req.params.gid, req.body); return runs.runState(...review(req)); }));
+
+// Test runs (web execution).
 app.get('/api/projects/:id/stories/:key/run', route((req) => runs.runState(...story(req))));
 app.post('/api/projects/:id/stories/:key/runs', route((req) => runs.startRun(...story(req), req.body, emit, PORT)));
 app.post('/api/projects/:id/stories/:key/run/pause', route((req) => runs.setPaused(...story(req), true)));
@@ -236,7 +265,9 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 // HTML inputs (e.g. a clickable prototype attached to a story) open in a sandbox: their scripts run,
 // but in an isolated origin that can't reach this app's API or storage.
 app.use('/files/projects', (req, res, next) => {
-  if (/\/inputs\/[^/]+\.html?$/i.test(decodeURIComponent(req.path))) res.set('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-popups');
+  // Prototype libraries are only served on the prototype port, never in the app's own origin.
+  if (/^\/[^/]+\/prototypes(\/|$)/i.test(decodeURIComponent(req.path))) return res.status(404).send('Not found');
+  if (/\/inputs\/[^/]+\.html?$/i.test(decodeURIComponent(req.path)))res.set('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-popups');
   next();
 });
 app.use('/files/projects', express.static(ws.PROJECTS_DIR, { dotfiles: 'deny', index: false }));
@@ -246,6 +277,27 @@ if (fs.existsSync(DIST)) {
   app.use(express.static(DIST, { index: false }));
   app.get(/^\/(?!api|files).*/, (req, res) => res.sendFile(path.join(DIST, 'index.html')));
 }
+
+// Prototypes on their own port: http://localhost:<PROTO_PORT>/<project>/<prototype>/<page>. A different
+// origin from the app, so a prototype's scripts (and its own storage) work normally but can't read or
+// call the app's API. Read-only, local only.
+const protoApp = express();
+protoApp.disable('x-powered-by');
+protoApp.use((req, res, next) => {
+  const host = String(req.headers.host || '').replace(/:\d+$/, '');
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) return res.status(403).send('Forbidden');
+  if (!['GET', 'HEAD'].includes(req.method)) return res.status(405).send('Prototypes are read-only here');
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+protoApp.use('/:project/:pid', (req, res, next) => {
+  let dir;
+  try { dir = proto_.siteDir(req.params.project, req.params.pid); } catch { return res.status(404).send('Prototype not found'); }
+  express.static(dir, { dotfiles: 'deny', index: ['index.html', 'index.htm'] })(req, res, next);
+});
+protoApp.use((req, res) => res.status(404).send('Not found'));
+protoApp.listen(PROTO_PORT, '127.0.0.1', () => console.log(`Prototypes served at http://localhost:${PROTO_PORT}`))
+  .on('error', (e) => console.warn(`Prototypes can't be served on port ${PROTO_PORT}: ${e.message}`));
 
 runs.recoverLocks();
 const server = app.listen(PORT, '127.0.0.1', () => {

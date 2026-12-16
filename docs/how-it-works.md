@@ -58,7 +58,7 @@ Each stage has its own tab on the story page, and the stage is stored in the sto
 
 | Stage | What happens | Files |
 |-------|--------------|-------|
-| Intake | Tester adds the Jira story and Xray cases (screenshots, PDF, text; drag and drop or Ctrl+V). **Extract requirements** turns them into requirements, scenarios, Xray cases and open questions | `inputs/`, `story.md` |
+| Intake | Tester adds the Jira story and Xray cases (screenshots, PDF, text; drag and drop or Ctrl+V). **Extract requirements** turns them into requirements, scenarios, Xray cases and open questions. If the story has a clickable HTML prototype, **Review prototype** tries every requirement in it and records how it looks and behaves | `inputs/`, `story.md`, `prototype-review.md` |
 | Design | **Design test cases** writes Positive, Negative and Edge cases per requirement ("<Type>: Verify that …" titles, exact requirement text, preconditions, steps, expected result), keeps Xray cases as given and covers each story scenario (marked for video). The tester edits, asks for revisions, approves, and downloads the **Xray CSV** | `test-design.json`, `<KEY>.csv` |
 | Ready | All cases approved. The Run tab is unlocked | `status.json` |
 | Running | Cases execute in the browser or on the device, with live steps, screenshots and approvals. The story is locked to the tester | `runs/<date>_<n>/` |
@@ -75,6 +75,12 @@ flowchart TB
   X --> SM["story.md<br/>requirements · scenarios ·<br/>Xray cases · open questions"]
   SM --> Q{"Open<br/>questions?"}
   Q -- yes --> A["Tester answers<br/>in the Intake tab"] --> SM
+  PR["Clickable prototype<br/>(sprint library)"] --> RV["Review prototype<br/>(Chrome)"]
+  SM --> RV
+  RV --> PRV["prototype-review.md<br/>+ screenshots"]
+  style PR stroke-dasharray: 5 5
+  RV -- differences --> SM
+  PRV -. optional .-> D
   Q -- no --> D["Design test cases"]
   K --> D
   D --> TD["test-design.json<br/>(all cases unapproved)"]
@@ -84,6 +90,7 @@ flowchart TB
 ```
 
 - The **assistant** panel on every story is the same engine in a "desk" session: it can read the workspace and edit only that story's files (and the project's App knowledge). It cannot run tests or touch the browser, and it can never mark a case approved.
+- **Prototypes** are optional: without one, intake goes straight to test design. They are kept per project in a library (usually one per sprint) and linked to each story with a note on which screens it covers. They open on their own local address (port 4781), so their scripts run normally but cannot reach the app. The review only reads them: requirements stay the source of truth, and differences become open questions.
 - Steps refer to known pages by name (e.g. "Go to Shift Dash") when App knowledge already has the path.
 
 ## Running web tests
