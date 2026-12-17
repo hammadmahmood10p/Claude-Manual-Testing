@@ -107,6 +107,10 @@ environment name, `sprint` its display name. Runs default to the story's sprint 
 3. **Execute** (`stage: running`): set `lock` to `{ "by": "<user.json name>", "via": "vscode|app", "since": <ISO> }`
    and clear it when done. If a lock held by someone else exists, stop and ask.
    - Screenshots at key checkpoints for every case (always the final state and any failure).
+   - If the story has a prototype (`prototype-review.md`, linked prototypes), web and mobile runs keep its flows,
+     screens and wording in mind: read the review and its screenshots for each case, open the prototype at
+     localhost:4781 in a separate tab to compare, judge by the requirements/expected result, and record any
+     other mismatch in "actual" as "Design difference: <screen>: prototype shows …, application shows …" with a screenshot.
    - Video only for story scenarios (`video: true`) and bug reproductions. Web: `browser_start_video` /
      `browser_stop_video`; also a trace for bugs. Mobile: BrowserStack "Record Session" or a GIF (rule 7).
    - Ask before irreversible actions (submit/confirm that creates real records, delete, send, payments)

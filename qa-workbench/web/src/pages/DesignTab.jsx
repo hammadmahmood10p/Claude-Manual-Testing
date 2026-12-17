@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronDown, Check, Video, VideoOff, Trash2, Plus, Wand2, CheckCheck, MessageSquarePlus, ListChecks, Rocket, Loader2, CloudCheck, AlertTriangle, Inbox } from 'lucide-react';
+import { ChevronDown, Check, Video, VideoOff, Trash2, Plus, Wand2, CheckCheck, MessageSquarePlus, ListChecks, Rocket, Loader2, CloudCheck, AlertTriangle, Inbox, Minus } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { href, go } from '../lib/router.js';
 import { Button, Card, Empty, Field, Segmented, useToast, stagger, ease, Callout } from '../components/ui.jsx';
@@ -136,6 +136,11 @@ export default function DesignTab({ projectId, s, agent }) {
         if (!members.length) return null;
         const shown = members.filter(({ c }) => typeFilter === 'all' || c.type === typeFilter);
         const done = members.filter(({ c }) => c.approved).length;
+        // Select / deselect acts on the cases on screen (all of the section, or the chosen type).
+        const picked = shown.filter(({ c }) => c.approved).length;
+        const every = shown.length > 0 && picked === shown.length;
+        const setAll = (approved) => { const ids = new Set(shown.map(({ c }) => c.id)); persist(cases.map((c) => (ids.has(c.id) ? { ...c, approved } : c))); };
+        const scope = typeFilter === 'all' ? '' : ` ${typeFilter}`;
         return (
           <section key={sec.id} className="case-section">
             <div className="case-section-head">
@@ -144,8 +149,19 @@ export default function DesignTab({ projectId, s, agent }) {
               <span className="badge outline">{done}/{members.length} approved</span>
               <span className="muted" style={{ fontSize: 12.5 }}>{sec.sub}</span>
               <span className="spacer" />
-              {done < members.length && <Button size="sm" icon={CheckCheck} disabled={locked}
-                onClick={() => persist(cases.map((c) => (sec.match(c) ? { ...c, approved: true } : c)))}>Approve these {members.length}</Button>}
+              {shown.length > 0 && (
+                <div className="sel-group" role="group" aria-label={`Select ${sec.title.toLowerCase()}`}>
+                  <motion.button className={`approve ${every ? 'on' : picked ? 'some' : ''}`} whileTap={{ scale: 0.85 }} disabled={locked} onClick={() => setAll(!every)}
+                    title={every ? `Deselect all${scope} ${sec.title.toLowerCase()}` : `Select all${scope} ${sec.title.toLowerCase()}`} aria-label={every ? 'Deselect all' : 'Select all'}>
+                    <AnimatePresence mode="wait" initial={false}>
+                      {(every || picked > 0) && <motion.span key={every ? 'all' : 'some'} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 30 }}>{every ? <Check size={14} strokeWidth={3} /> : <Minus size={14} strokeWidth={3} />}</motion.span>}
+                    </AnimatePresence>
+                  </motion.button>
+                  <button className="sel-btn" disabled={locked || every} onClick={() => setAll(true)}>Select all{scope ? ` ${shown.length}${scope}` : ''}</button>
+                  <span className="sel-sep" />
+                  <button className="sel-btn" disabled={locked || !picked} onClick={() => setAll(false)}>Deselect all</button>
+                </div>
+              )}
             </div>
             {shown.length === 0 ? <div className="muted case-section-empty">No {typeFilter} cases here.</div> : (
               <div className="cases">

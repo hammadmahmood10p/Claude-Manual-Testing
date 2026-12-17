@@ -1,8 +1,7 @@
 /* Story workspace (Phase 3): layout, assistant chat, intake, markdown and test design.
    Uses the tokens from styles.css. */
 
-.page-inner.wide { max-width: 1600px; }
-.story-layout { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 22px; align-items: start; }
+.story-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 24vw, 480px); gap: 22px; align-items: start; }
 .story-layout.chat-closed { grid-template-columns: minmax(0, 1fr); }
 .story-main { min-width: 0; container: main / inline-size; }
 .chat-fab { position: fixed; right: 22px; bottom: 22px; z-index: 31; display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px 11px 13px; border-radius: 999px; border: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: 13.5px; background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-lg); }
@@ -27,6 +26,7 @@
 .chat-empty p { margin: 0 0 6px; font-size: 13px; }
 .chip.suggestion { cursor: pointer; padding: 6px 11px; font-size: 12.5px; transition: border-color 0.15s, background 0.15s; }
 .chip.suggestion:hover { border-color: var(--accent); background: var(--accent-soft); }
+.chat-list > * { flex-shrink: 0; }
 .msg { max-width: 92%; font-size: 13.5px; line-height: 1.55; border-radius: 14px; padding: 9px 12px; }
 .msg.user { align-self: flex-end; background: var(--accent-soft); color: var(--text); border-bottom-right-radius: 5px; }
 .msg.user.action { display: inline-flex; gap: 6px; align-items: center; font-weight: 650; background: var(--surface-2); border: 1px dashed var(--border-strong); }
@@ -97,7 +97,7 @@
 .md th, .md td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .md th { background: var(--surface-2); font-weight: 700; color: var(--text); }
 .md tr:last-child td { border-bottom: 0; }
-.story-md { max-height: 560px; overflow-y: auto; padding-right: 6px; }
+.story-md { padding-right: 6px; }
 
 /* ---- Test design ---- */
 .design-head { display: flex; align-items: center; gap: 14px; padding: 14px 18px; flex-wrap: wrap; }
@@ -221,7 +221,7 @@
 .questions .ask { display: inline-flex; align-items: center; gap: 4px; }
 .questions .ask.done { color: var(--pass); border-color: var(--pass-soft); background: var(--pass-soft); }
 .q-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
-.msg.user.action.answers { display: block; white-space: pre-wrap; font-weight: 500; font-size: 12.5px; max-height: 240px; overflow: auto; }
+.msg.user.action.answers { display: block; white-space: pre-wrap; font-weight: 500; font-size: 12.5px; }
 .case-section { display: grid; gap: 10px; }
 .case-section + .case-section { margin-top: 10px; }
 .case-section-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 2px; }
@@ -256,3 +256,25 @@
 .proto-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .proto-files .chip { font-size: 11.5px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proto-files .chip.html { border-color: var(--accent); color: var(--accent); }
+
+/* Narrow story column (phones, or a small window with the assistant open): keep rows on one line;
+   the hover tooltip and the expanded case still show everything. */
+@container main (max-width: 640px) {
+  .case-meta { display: none; }
+  .case-row { gap: 8px; padding: 11px 12px; }
+  .mini-pipeline { gap: 5px; }
+  .mp-step { font-size: 11px; }
+}
+@media (max-width: 600px) {
+  .story-chat { right: 8px; left: 8px; bottom: 8px; width: auto; height: min(82dvh, 680px); }
+  .chat-fab { right: 14px; bottom: 14px; }
+}
+
+/* Select / deselect all in a case section */
+.approve.some { background: color-mix(in srgb, var(--pass) 22%, var(--surface)); border-color: var(--pass); color: var(--pass); }
+.sel-group { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 5px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); box-shadow: var(--shadow-sm); }
+.sel-group .approve { width: 22px; height: 22px; border-radius: 7px; margin-right: 2px; }
+.sel-btn { border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 650; color: var(--text-2); padding: 4px 9px; border-radius: 7px; cursor: pointer; transition: background 0.15s, color 0.15s; white-space: nowrap; }
+.sel-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.sel-btn:disabled { color: var(--muted); opacity: 0.55; cursor: default; }
+.sel-sep { width: 1px; height: 16px; background: var(--border); }

@@ -19,6 +19,10 @@ export default function App() {
   const user = useResource('/user', { match: (ev) => ev.scope === 'user' });
   const [palette, setPalette] = useState(false);
   const [wizard, setWizard] = useState(false);
+  const [nav, setNav] = useState(false);
+  const [navCollapsed, setNavCollapsedRaw] = useState(() => { try { return localStorage.getItem('qa.navCollapsed') === '1'; } catch { return false; } });
+  const toggleNav = () => setNavCollapsedRaw((v) => { try { localStorage.setItem('qa.navCollapsed', v ? '0' : '1'); } catch { /* ignore */ } return !v; });
+  useEffect(() => setNav(false), [route.name, route.project, route.story]);
 
   useEffect(() => {
     const on = (e) => {
@@ -40,13 +44,13 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ToastProvider>
-        <div className="app">
-          <Sidebar route={route} projects={projects.data} user={user.data} onNewProject={() => setWizard(true)} />
+        <div className={`app ${navCollapsed ? 'nav-collapsed' : ''}`}>
+          <Sidebar route={route} projects={projects.data} user={user.data} onNewProject={() => setWizard(true)} open={nav} onClose={() => setNav(false)} collapsed={navCollapsed} onToggle={toggleNav} />
           <main className="main">
-            <Topbar crumbs={crumbs} theme={theme} setTheme={setTheme} onSearch={() => setPalette(true)} />
+            <Topbar crumbs={crumbs} theme={theme} setTheme={setTheme} onSearch={() => setPalette(true)} onMenu={() => setNav(true)} />
             <div className="page">
               <AnimatePresence mode="wait">
-                <motion.div key={pageKey} className={`page-inner ${route.name === 'story' || route.name === 'guides' ? 'wide' : ''}`}
+                <motion.div key={pageKey} className="page-inner"
                   initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.28, ease } }} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
                   {route.name === 'home' && <HomePage projects={projects} user={user.data} onNewProject={() => setWizard(true)} />}
                   {route.name === 'project' && <ProjectPage id={route.project} tab={route.tab} />}

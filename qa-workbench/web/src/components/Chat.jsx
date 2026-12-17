@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Send, Square, Sparkles, ChevronDown, AlertTriangle, XCircle, Bot, Loader2 } from 'lucide-react';
 import { api, useEvent } from '../lib/api.js';
 import Markdown from './Markdown.jsx';
+import { Clamp } from './ui.jsx';
 import { Button, useToast, ease } from './ui.jsx';
 
 // Live assistant state for one story: chat history + the turn in progress.
@@ -127,7 +128,7 @@ function Message({ m }) {
   if (m.role === 'user') {
     return (
       <motion.div className={`msg user ${m.action && m.action !== 'chat' ? `action ${m.action}` : ''}`} layout initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.22, ease }}>
-        {m.action && m.action !== 'chat' && <Sparkles size={13} />} {m.text}
+        {m.action === 'answers' ? <Clamp max={200}><Sparkles size={13} /> {m.text}</Clamp> : <>{m.action && m.action !== 'chat' && <Sparkles size={13} />} {m.text}</>}
       </motion.div>
     );
   }

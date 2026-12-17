@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, X, AlertTriangle } from 'lucide-react';
+import { Check, X, AlertTriangle, ChevronDown } from 'lucide-react';
 
 // ---- Motion presets: short, eased, never bouncy enough to feel playful ----
 export const ease = [0.22, 1, 0.36, 1];
@@ -24,6 +25,105 @@ export const Button = ({ variant, size, icon: Icon, children, className = '', ..
 export const Card = ({ className = '', children, ...rest }) => (
   <motion.div className={`card ${className}`} {...rest}>{children}</motion.div>
 );
+
+// ---- Hover tooltip: rich content in a portal, placed under (or above) the hovered element ----
+// Usage: const [tip, tipLayer] = useTip(); <div {...tip(content)} /> … {tipLayer}
+export function useTip({ delay = 380 } = {}) {
+  const [shown, setShown] = useState(null);
+  const timer = useRef();
+  const showing = useRef(false);
+  useEffect(() => {
+    if (!shown) return undefined;
+    const hide = () => { showing.current = false; setShown(null); };
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    return () => { window.removeEventListener('scroll', hide, true); window.removeEventListener('resize', hide); };
+  }, [shown]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const bind = (content, id) => ({
+    onMouseEnter: (e) => {
+      const el = e.currentTarget;
+      clearTimeout(timer.current);
+      // Moving from one row to the next while a tip is open switches at once.
+      timer.current = setTimeout(() => { showing.current = true; setShown({ id, content, rect: el.getBoundingClientRect() }); }, showing.current ? 0 : delay);
+    },
+    onMouseLeave: () => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => { showing.current = false; setShown(null); }, 90);
+    },
+  });
+  const layer = createPortal(<AnimatePresence>{shown && <TipBox key={shown.id ?? 'tip'} {...shown} />}</AnimatePresence>, document.body);
+  return [bind, layer];
+}
+
+function TipBox({ content, rect }) {
+  const W = Math.min(440, window.innerWidth - 24);
+  const below = window.innerHeight - rect.bottom > 190 || rect.top < 190;
+  const left = Math.max(12, Math.min(rect.left + 18, window.innerWidth - W - 12));
+  const arrow = Math.max(16, Math.min(rect.left + 46 - left, W - 24));
+  const pos = below ? { top: rect.bottom + 8 } : { bottom: window.innerHeight - rect.top + 8 };
+  return (
+    <motion.div
+      className={`tip ${below ? 'below' : 'above'}`}
+      role="tooltip"
+      style={{ ...pos, left, maxWidth: W, '--arrow': `${arrow}px` }}
+      initial={{ opacity: 0, y: below ? -6 : 6, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.2, ease } }}
+      exit={{ opacity: 0, y: below ? -4 : 4, scale: 0.98, transition: { duration: 0.12 } }}
+    >
+      {content}
+    </motion.div>
+  );
+}
+
+// Tooltip body for a test case: key, type, the complete title and where it runs.
+const TYPE_CLS = { Positive: 'pass', Negative: 'fail', Edge: 'blocked' };
+export const CaseTip = ({ c, id, result, note }) => {
+  const type = c?.type;
+  const title = String(c?.title || '').replace(new RegExp(`^${type}:\\s*`), '');
+  const where = [c?.platform, c?.portal, c?.role].filter(Boolean);
+  return (
+    <>
+      <div className="tip-head">
+        <span className="key">{c?.id || id}</span>
+        {type && <span className={`badge ${TYPE_CLS[type] || 'idle'}`}>{type}</span>}
+        {result && <span className={`badge ${{ Passed: 'pass', Failed: 'fail', Blocked: 'blocked' }[result] || 'idle'}`}>{result}</span>}
+        {c?.video && <span className="badge outline">Video</span>}
+      </div>
+      <div className="tip-title">{title || 'Case not found in the test design'}</div>
+      {note && note !== c?.title && <div className="tip-note">{note}</div>}
+      {where.length > 0 && <div className="tip-meta">{where.map((w) => <span key={w}>{w}</span>)}</div>}
+    </>
+  );
+};
+
+// Long content shown as a preview with a fade and "Show more", instead of a scrollbar inside the page.
+export function Clamp({ max = 520, more = 'Show more', less = 'Show less', className = '', children }) {
+  const inner = useRef(null);
+  const [full, setFull] = useState(0);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const el = inner.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(() => setFull(el.scrollHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const long = full > max + 40;
+  return (
+    <div className={`clamp ${long && !open ? 'clamped' : ''} ${className}`}>
+      <motion.div className="clamp-body" initial={false} animate={{ height: long && !open ? max : 'auto' }} transition={{ duration: 0.35, ease }}>
+        <div ref={inner}>{children}</div>
+      </motion.div>
+      {long && (
+        <button className="clamp-toggle" onClick={() => setOpen((v) => !v)}>
+          {open ? less : more}
+          <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.25, ease }} style={{ display: 'grid' }}><ChevronDown size={14} strokeWidth={2.4} /></motion.span>
+        </button>
+      )}
+    </div>
+  );
+}
 
 export const STAGE_META = {
   intake: { label: 'Intake', cls: 'idle' },

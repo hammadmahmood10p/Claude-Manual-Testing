@@ -9,7 +9,7 @@ import { api, fileUrl, useEvent, useResource } from '../lib/api.js';
 import { href, go } from '../lib/router.js';
 import { useBugs } from './BugsTab.jsx';
 import DownloadMenu from '../components/DownloadMenu.jsx';
-import { Button, Card, Segmented, Callout, Empty, ResultBar, useToast, stagger, ease, timeAgo } from '../components/ui.jsx';
+import { Button, Card, Segmented, Callout, Empty, ResultBar, useToast, useTip, CaseTip, stagger, ease, timeAgo } from '../components/ui.jsx';
 import { isMobile } from '../components/PlatformPicker.jsx';
 
 const STATUSES = ['Passed', 'Failed', 'Blocked', 'Not Executed'];
@@ -59,6 +59,7 @@ export default function RunTab({ projectId, s, run, setRun }) {
 // ---------------------------------------------------------------- setup
 function Setup({ projectId, s, base, selected, setSelected, setRun }) {
   const toast = useToast();
+  const [tip, tipLayer] = useTip();
   const project = useResource(`/projects/${projectId}`, { match: (ev) => (ev.scope === 'project' && ev.project === projectId && !ev.story) || ev.scope === 'secrets' });
   const cases = (s.design.cases || []).filter((c) => c.id && !String(c.id).startsWith('<'));
   const approved = cases.filter((c) => c.approved);
@@ -121,7 +122,7 @@ function Setup({ projectId, s, base, selected, setSelected, setRun }) {
           {cases.map((c, i) => {
             const on = sel.includes(c.id);
             return (
-              <motion.label key={c.id} className={`pick-row ${on ? 'on' : ''} ${c.approved ? '' : 'disabled'}`} {...stagger(i, 0.03)}>
+              <motion.label key={c.id} className={`pick-row ${on ? 'on' : ''} ${c.approved ? '' : 'disabled'}`} {...stagger(i, 0.03)} {...tip(<CaseTip c={c} />, c.id)}>
                 <input type="checkbox" checked={on && c.approved} disabled={!c.approved} onChange={() => toggle(c.id)} />
                 <span className="pick-box">{on && c.approved && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 30 }}><Check size={13} strokeWidth={3} /></motion.span>}</span>
                 <span className="key">{c.id}</span>
@@ -134,6 +135,7 @@ function Setup({ projectId, s, base, selected, setSelected, setRun }) {
             );
           })}
         </div>
+        {tipLayer}
         <div className="run-options">
           {mobileCapable && (
             <div className="field">
@@ -182,6 +184,7 @@ function Setup({ projectId, s, base, selected, setSelected, setRun }) {
 // ---------------------------------------------------------------- live
 export function LiveRun({ run, setRun, runBase, cases = [], shotUrl }) {
   const toast = useToast();
+  const [tip, tipLayer] = useTip();
   const now = useNow(true);
   const [confirmStop, setConfirmStop] = useState(false);
   useEffect(() => { if (!confirmStop) return; const t = setTimeout(() => setConfirmStop(false), 4000); return () => clearTimeout(t); }, [confirmStop]);
@@ -231,16 +234,17 @@ export function LiveRun({ run, setRun, runBase, cases = [], shotUrl }) {
                 const c = cases.find((x) => x.id === id);
                 const p = run.progress[id];
                 return (
-                  <div key={id} className={`row prog-row ${run.current === id ? 'current' : ''}`}>
+                  <div key={id} className={`row prog-row ${run.current === id ? 'current' : ''}`} {...tip(<CaseTip c={c} id={id} result={p?.result} note={p?.note} />, id)}>
                     <ProgIcon p={p} current={run.current === id} />
                     <div className="grow" style={{ minWidth: 0 }}>
                       <div className="row-gap"><span className="key">{id}</span>{p?.result && <span className={`badge ${statusCls[p.result]}`}>{p.result}</span>}</div>
-                      <div className="sub" title={c?.title}>{p?.note || c?.title}</div>
+                      <div className="sub">{p?.note || c?.title}</div>
                     </div>
                   </div>
                 );
               })}
             </div>
+            {tipLayer}
           </Card>
           )}
           <Shot run={run} shotUrl={shotUrl} />

@@ -128,7 +128,8 @@ function startProcess(s, emit) {
   if (!cli) throw new HttpError(503, 'Claude Code is not installed. See Profile & setup.');
   const rel = path.relative(ROOT, s.dir).replace(/\\/g, '/');
   const status = readJson(path.join(s.dir, 'status.json'), {});
-  const resume = (status.sessions || []).filter((x) => x.via === 'app' && x.kind !== 'run').at(-1)?.id;
+  // Only the assistant's own conversations; runs and prototype reviews are separate sessions with their own limits.
+  const resume = (status.sessions || []).filter((x) => x.via === 'app' && !x.kind).at(-1)?.id;
   const args = [
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
     '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',

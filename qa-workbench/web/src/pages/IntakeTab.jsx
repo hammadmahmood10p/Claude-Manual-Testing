@@ -4,7 +4,7 @@ import { UploadCloud, FileText, FileImage, File as FileIcon, X, Wand2, Clipboard
 import { api, fileUrl } from '../lib/api.js';
 import { href, go } from '../lib/router.js';
 import Markdown, { sectionItems } from '../components/Markdown.jsx';
-import { Button, Card, Segmented, useToast, stagger, ease } from '../components/ui.jsx';
+import { Button, Card, Segmented, Clamp, useToast, stagger, ease } from '../components/ui.jsx';
 import { pastedMarkdown } from '../lib/htmlToMarkdown.js';
 import PrototypeCard from './PrototypeCard.jsx';
 
@@ -328,7 +328,7 @@ function StoryEditor({ projectId, s, extracted, ...motionProps }) {
           {mode === 'preview' ? (
             <motion.div key="p" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
               {/* Open questions have their own card below; Edit still shows the whole file. */}
-              <Markdown text={withoutSection(s.storyMd, 'Open questions')} className="story-md" />
+              <Clamp max={560} more="Show the full story" less="Show less"><Markdown text={withoutSection(s.storyMd, 'Open questions')} className="story-md" /></Clamp>
             </motion.div>
           ) : (
             <motion.div key="e" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>

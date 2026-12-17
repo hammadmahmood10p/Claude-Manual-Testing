@@ -14,6 +14,7 @@ import { knowledgeRules, ensureKnowledge } from './knowledge.mjs';
 import { claudePath } from './engine.mjs';
 import { secretStatus, containsSecret } from './secrets.mjs';
 import { findBanned } from './checks.mjs';
+import { storyPrototypes } from './prototypes.mjs';
 
 const GATE_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'gate-mcp.mjs');
 const MODES = ['standard', 'strict', 'off'];
@@ -285,8 +286,7 @@ Environment: ${run.env}${env.sprint ? ` (${env.sprint})` : ''}. Use only these U
 ${portals}
 Credentials - type the secret NAME exactly as shown; it is replaced with the real value when typed. Never write values anywhere:
 ${creds}
-Before starting, read projects/${project}/project.md (login notes, known issues), projects/${project}/knowledge.md (where pages are, workflows, test data) and the full cases in ${rel(run.storyDir)}/test-design.json.${fs.existsSync(path.join(run.storyDir, 'prototype-review.md')) ? `
-The story's clickable prototype was reviewed: ${rel(run.storyDir)}/prototype-review.md (with screenshots of each screen) shows how the screens are meant to look and flow. Use it to find your way. Judge each case by its expected result and the requirements, not by the prototype; if the application differs from the prototype in a way the requirements don't settle, say so in "actual" and in the progress note.` : ''}
+Before starting, read projects/${project}/project.md (login notes, known issues), projects/${project}/knowledge.md (where pages are, workflows, test data) and the full cases in ${rel(run.storyDir)}/test-design.json.${prototypeGuide(run)}
 
 Cases to execute, in this order:
 ${list}
@@ -302,6 +302,25 @@ For each case:
 
 Some actions (saving, submitting, confirming, deleting, opening other sites) wait for the tester's approval; just wait. If an action is denied, do not retry it; continue or mark the case Blocked with the reason. Use mcp__workbench__ask_user only when you are truly blocked (login fails, session expired, missing test data, a step is ambiguous, or unexpected behaviour needs a decision). Never use browser_video_show_actions, video chapters, highlights or annotations.
 When every case is done, set "summary" in results.json (1-2 factual lines with the counts) and reply with the same short summary.`;
+}
+
+// The story's clickable prototype and its review, for test runs: the intended flows, screens and wording to
+// compare the application against while executing (requirements and expected results still decide).
+export function prototypeGuide(run) {
+  const reviewed = fs.existsSync(path.join(run.storyDir, 'prototype-review.md'));
+  const linked = run.prototypes || [];
+  if (!reviewed && !linked.length) return '';
+  const sd = rel(run.storyDir);
+  const open = run.target === 'mobile'
+    ? 'open it in a separate tab of the run\'s tab group (tabs_create_mcp), compare, then go back to the App Live tab (never close or reload App Live)'
+    : 'open it in a new browser tab (browser_tabs new), compare, then close that tab and continue in the application tab';
+  return `
+
+Designs and flows: this story has a clickable prototype from the product owner. Keep its flows, screens and wording in mind for every case.
+${reviewed ? `- Read ${sd}/prototype-review.md before the first case: how each requirement looks and behaves, the exact UI text, the screen flow, and the known differences and gaps. Its screenshots are in ${sd}/${run.reviewShots || 'prototype-review/<latest>/screenshots'}/: before each case, Read the ones for the screens that case touches.` : '- It has not been reviewed yet; open it when you need to see how a screen is meant to look.'}
+${linked.length ? `- The prototype itself, if you need to see a screen or flow again: ${linked.map((p) => `${p.name}: ${p.url}${p.focus ? ` (for this story: ${p.focus})` : ''}`).join('; ')}. To look, ${open}.` : ''}
+- While executing, compare each screen with the prototype: screen order and navigation, titles, labels, button and helper text, option lists and their order, which controls appear and when, empty, error and disabled states, and the overall layout.
+- Pass or fail each case by its expected result and the requirements, not by the prototype. When the application differs from the prototype: if the requirements or the expected result say what is right, judge by them (a mismatch with them is a failure with a defect); otherwise the case result stands and you add the difference to "actual" as "Design difference: <screen>: prototype shows …, application shows …", take a screenshot of it, and mention it in the progress note. Never treat the prototype as the application under test.`.replace(/\n\n+/g, '\n\n').replace(/\n$/, '');
 }
 
 const systemPrompt = (run) => `You are executing approved manual test cases for ${run.tester} inside the QA Workbench app (project "${run.project}", story ${run.key}).
@@ -450,7 +469,7 @@ function mobilePrompt(run, project, design) {
   return `Execute test run ${run.name} for story ${run.key} on a mobile device: BrowserStack App Live in the tester's own Chrome, through the Claude in Chrome tools.
 Run folder: ${rel(run.dir)}/ - results.json there already lists the selected cases (status "Not Executed").
 Device / app build: ${run.device || 'as set up by the tester'}. Environment: ${run.env}${env.sprint ? ` (${env.sprint})` : ''}.${urls ? `\nEnvironment URLs (only if the app needs them):\n${urls}` : ''}
-Before starting, read projects/${project}/project.md, projects/${project}/knowledge.md and the full cases in ${rel(run.storyDir)}/test-design.json.
+Before starting, read projects/${project}/project.md, projects/${project}/knowledge.md and the full cases in ${rel(run.storyDir)}/test-design.json.${prototypeGuide(run)}
 
 Cases to execute, in this order:
 ${list}
@@ -781,7 +800,7 @@ export const buildReport = (dir) => new Promise((resolve) => {
 });
 
 // ---------- public API ----------
-export function startRun(project, key, { cases, env, mode = 'standard', force = false, target = 'web', device = '' } = {}, emit, port) {
+export function startRun(project, key, { cases, env, mode = 'standard', force = false, target = 'web', device = '' } = {}, emit, port, protoPort) {
   if (!['web', 'mobile'].includes(target)) throw new HttpError(400, 'Unknown target');
   device = String(device || '').replace(/\s+/g, ' ').trim().slice(0, 160);
   const dir = storyDir(project, key);
@@ -829,9 +848,15 @@ export function startRun(project, key, { cases, env, mode = 'standard', force = 
   });
 
   const hosts = (projectJson.portals || []).map((p) => { try { return new URL(envData[p.envKey]).host; } catch { return null; } }).filter(Boolean);
+  // The story's prototypes (and its review) guide the run; their local address may be opened to compare.
+  let protos = { linked: [], review: null };
+  try { protos = storyPrototypes(project, key); } catch { /* none */ }
+  const prototypes = protoPort ? protos.linked.filter((p) => p.entry).map((p) => ({ ...p, url: `http://localhost:${protoPort}/${project}/${p.id}/${p.entry.split('/').map(encodeURIComponent).join('/')}` })) : [];
+  if (prototypes.length) hosts.push(`localhost:${protoPort}`, `127.0.0.1:${protoPort}`);
   const run = {
     id: crypto.randomBytes(8).toString('hex'), token: crypto.randomBytes(24).toString('hex'),
     project, key, name, dir: runDir, storyDir: dir, projectJson, env: envName, hosts, mode, port, emit, target, device, gifs: new Map(), lastSaved: null,
+    prototypes, reviewShots: protos.review?.run ? `prototype-review/${protos.review.run}/screenshots` : null,
     tester: user.name || 'the QA engineer', cases: ordered.map((c) => c.id), progress: {}, current: null,
     state: 'starting', paused: false, stopping: false, steps: [], gates: new Map(), remember: new Set(), warnings: [],
     startedAt: Date.now(), endedAt: null, error: null, summary: null, child: null,

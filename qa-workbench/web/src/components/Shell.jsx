@@ -1,56 +1,71 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CheckCheck, ChevronRight, FolderKanban, LayoutGrid, Moon, Monitor, Search, Sun, UserRound, FileText, Plus, BookMarked } from 'lucide-react';
+import { CheckCheck, ChevronRight, Menu, X, ChevronLeft, FolderKanban, LayoutGrid, Moon, Monitor, Search, Sun, UserRound, FileText, Plus, BookMarked } from 'lucide-react';
 import { useResource, useConnected, api } from '../lib/api.js';
 import { href, go } from '../lib/router.js';
 import { Segmented, projectColor } from './ui.jsx';
 
-export function Sidebar({ route, projects, user, onNewProject }) {
+export function Sidebar({ route, projects, user, onNewProject, open, onClose, collapsed, onToggle }) {
   const connected = useConnected();
   const activeProject = route.project;
+  // Small screens: the sidebar is a drawer; any link inside closes it.
   return (
-    <aside className="sidebar">
-      <a className="brand" href={href.home()} style={{ color: 'inherit', textDecoration: 'none' }}>
-        <motion.span className="brand-mark" whileHover={{ rotate: -8, scale: 1.05 }} transition={{ type: 'spring', stiffness: 400, damping: 15 }}>
-          <CheckCheck size={17} strokeWidth={2.6} />
-        </motion.span>
-        QA Workbench
-      </a>
+    <>
+    <AnimatePresence>{open && <motion.div className="nav-scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />}</AnimatePresence>
+    <aside className={`sidebar ${open ? 'open' : ''}`} onClick={(e) => { if (e.target.closest('a, button.side-link')) onClose?.(); }}>
+      <button className="icon-toggle nav-close" onClick={onClose} aria-label="Close menu"><X size={18} /></button>
+      <div className="brand-row">
+        <a className="brand" href={href.home()} style={{ color: 'inherit', textDecoration: 'none' }} title="QA Workbench">
+          <motion.span className="brand-mark" whileHover={{ rotate: -8, scale: 1.05 }} transition={{ type: 'spring', stiffness: 400, damping: 15 }}>
+            <CheckCheck size={17} strokeWidth={2.6} />
+          </motion.span>
+          <span className="side-text">QA Workbench</span>
+        </a>
+      </div>
       <SideLink to={href.home()} active={route.name === 'home'} icon={LayoutGrid} label="All projects" />
       <div className="side-label">Projects</div>
       {(projects || []).map((p) => (
         <SideLink key={p.id} to={href.project(p.id)} active={activeProject === p.id} label={p.name}
-          lead={<span className="side-dot" style={{ background: projectColor(p) }} />} count={p.storyCount || undefined} />
+          lead={<><span className="side-dot" style={{ background: projectColor(p) }} /><span className="side-initial" style={{ background: projectColor(p) }}>{p.name.slice(0, 1).toUpperCase()}</span></>} count={p.storyCount || undefined} />
       ))}
-      <button className="side-link" onClick={onNewProject} style={{ color: 'var(--muted)' }}>
-        <Plus size={16} /> <span>New project</span>
+      <button className="side-link" onClick={onNewProject} style={{ color: 'var(--muted)' }} title="New project">
+        <Plus size={16} /> <span className="side-text">New project</span>
       </button>
       <div className="side-footer">
         <SideLink to={href.guide()} active={route.name === 'guides'} icon={BookMarked} label="Guides" />
         <SideLink to={href.profile()} active={route.name === 'profile'} icon={UserRound} label={user?.name || 'Your profile'} />
-        <div className="row-gap" style={{ padding: '6px 10px', fontSize: 12, color: 'var(--muted)' }}>
+        <div className="row-gap side-status" title={connected ? 'Live: watching workspace files' : 'Reconnecting…'} style={{ padding: '6px 10px', fontSize: 12, color: 'var(--muted)' }}>
           {connected ? <span className="pulse-dot" /> : <span className="side-dot" style={{ background: 'var(--fail)' }} />}
-          {connected ? 'Live: watching workspace files' : 'Reconnecting…'}
+          <span className="side-text">{connected ? 'Live: watching workspace files' : 'Reconnecting…'}</span>
         </div>
       </div>
     </aside>
+    {/* Round handle on the menu's edge; follows the edge as the menu collapses or expands. */}
+    <motion.button className="nav-handle" onClick={onToggle} whileHover={{ scale: 1.12 }} whileTap={{ scale: 0.9 }}
+      title={collapsed ? 'Expand menu' : 'Collapse menu'} aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} aria-expanded={!collapsed}>
+      <motion.span animate={{ rotate: collapsed ? 180 : 0 }} transition={{ type: 'spring', stiffness: 320, damping: 22 }} style={{ display: 'grid' }}>
+        <ChevronLeft size={15} strokeWidth={2.6} />
+      </motion.span>
+    </motion.button>
+    </>
   );
 }
 
 function SideLink({ to, active, icon: Icon, lead, label, count }) {
   return (
-    <a className={`side-link ${active ? 'active' : ''}`} href={to}>
+    <a className={`side-link ${active ? 'active' : ''}`} href={to} title={label}>
       {active && <motion.span layoutId="side-active" className="active-bg" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
       {Icon ? <Icon size={16} /> : lead}
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+      <span className="side-text" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
       {count !== undefined && <span className="side-count">{count}</span>}
     </a>
   );
 }
 
-export function Topbar({ crumbs, theme, setTheme, onSearch }) {
+export function Topbar({ crumbs, theme, setTheme, onSearch, onMenu }) {
   return (
     <header className="topbar">
+      <button className="icon-toggle nav-open" onClick={onMenu} aria-label="Open menu"><Menu size={19} /></button>
       <nav className="crumbs" aria-label="Breadcrumb">
         {crumbs.map((c, i) => (
           <span key={i} className="row-gap" style={{ gap: 6, minWidth: 0 }}>

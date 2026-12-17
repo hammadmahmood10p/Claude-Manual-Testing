@@ -91,6 +91,7 @@ flowchart TB
 
 - The **assistant** panel on every story is the same engine in a "desk" session: it can read the workspace and edit only that story's files (and the project's App knowledge). It cannot run tests or touch the browser, and it can never mark a case approved.
 - **Prototypes** are optional: without one, intake goes straight to test design. They are kept per project in a library (usually one per sprint) and linked to each story with a note on which screens it covers. They open on their own local address (port 4781), so their scripts run normally but cannot reach the app. The review only reads them: requirements stay the source of truth, and differences become open questions.
+- During web and BrowserStack runs, the prototype review and its screenshots are the visual reference: each screen is compared with the prototype, and differences the requirements don't settle are recorded as "Design difference" in the case result.
 - Steps refer to known pages by name (e.g. "Go to Shift Dash") when App knowledge already has the path.
 
 ## Running web tests

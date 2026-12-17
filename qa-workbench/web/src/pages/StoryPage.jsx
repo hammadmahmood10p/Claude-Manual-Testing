@@ -76,7 +76,11 @@ export default function StoryPage({ projectId, storyKey, tab }) {
   });
   const agent = useAgent(projectId, storyKey);
   const [run, setRun] = useRun(projectId, storyKey, story.data?.run);
-  const [chatOpen, setChatOpenRaw] = useState(() => { try { return localStorage.getItem('qa.chatOpen') !== '0'; } catch { return true; } });
+  // On smaller screens the assistant floats over the page, so it starts closed there.
+  const [chatOpen, setChatOpenRaw] = useState(() => {
+    if (window.matchMedia?.('(max-width: 1200px)').matches) return false;
+    try { return localStorage.getItem('qa.chatOpen') !== '0'; } catch { return true; }
+  });
   const setChatOpen = (v) => { setChatOpenRaw(v); try { localStorage.setItem('qa.chatOpen', v ? '1' : '0'); } catch { /* ignore */ } };
   const s = story.data;
   const runLive = run && run.state !== 'done';

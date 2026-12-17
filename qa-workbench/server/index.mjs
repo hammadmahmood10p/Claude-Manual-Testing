@@ -214,7 +214,7 @@ app.post('/api/projects/:id/stories/:key/prototype-review/gates/:gid', route((re
 
 // Test runs (web execution).
 app.get('/api/projects/:id/stories/:key/run', route((req) => runs.runState(...story(req))));
-app.post('/api/projects/:id/stories/:key/runs', route((req) => runs.startRun(...story(req), req.body, emit, PORT)));
+app.post('/api/projects/:id/stories/:key/runs', route((req) => runs.startRun(...story(req), req.body, emit, PORT, PROTO_PORT)));
 app.post('/api/projects/:id/stories/:key/run/pause', route((req) => runs.setPaused(...story(req), true)));
 app.post('/api/projects/:id/stories/:key/run/resume', route((req) => runs.setPaused(...story(req), false)));
 app.post('/api/projects/:id/stories/:key/run/stop', route((req) => runs.stopRun(...story(req))));
